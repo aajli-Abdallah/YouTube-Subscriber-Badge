@@ -1,6 +1,7 @@
-// YouTube Subscriber Badge v2.0.0
-// Displays channel subscriber counts on YouTube video cards, search results,
-// watch sidebar, and comments section without requiring an API key.
+// YouTube Subscriber Badge v3.0.1
+// Displays channel subscriber counts, milestone badges, creator insights,
+// and rich interactive hover cards with direct access to videos, shorts,
+// playlists, and community posts on YouTube without requiring an API key.
 
 (() => {
   const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours for valid counts
@@ -9,8 +10,8 @@
   const FETCH_SPACING_MS = 200;
   const MAX_LINK_RETRIES = 10;
   const LINK_RETRY_DELAY_MS = 300;
-  const RESCAN_INTERVAL_MS = 1500;
-  const DEBOUNCE_MUTATION_MS = 150;
+  const RESCAN_INTERVAL_MS = 2000;
+  const DEBOUNCE_MUTATION_MS = 200;
 
   const DEBUG = false;
 
@@ -21,7 +22,12 @@
     showOnSidebar: true,
     showOnComments: true,
     badgeFormat: 'emoji', // 'emoji' | 'label' | 'compact'
-    colorTiers: true
+    colorTiers: true,
+    contextMenuSearch: true,
+    searchChannelsOnly: true,
+    openSearchInBackground: false,
+    highlightSmallCreators: false,
+    showTooltips: true
   };
 
   let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
@@ -45,6 +51,16 @@
 
   function log(...args) {
     if (DEBUG) console.debug('[yt-subs-badge]', ...args);
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // ---------------------------------------------------------------------
@@ -106,6 +122,16 @@
     return 'diamond';
   }
 
+  function getTierLabel(tier) {
+    switch (tier) {
+      case 'bronze': return '🥉 Bronze Creator (<10K)';
+      case 'silver': return '🥈 Silver Creator (10K–100K)';
+      case 'gold': return '🥇 Gold Creator (100K–1M)';
+      case 'diamond': return '💎 Diamond Creator (1M+)';
+      default: return 'Creator';
+    }
+  }
+
   function formatBadgeText(rawSubs) {
     if (!rawSubs) return '';
     switch (currentSettings.badgeFormat) {
@@ -135,20 +161,24 @@
 
     badge.textContent = formatBadgeText(subs);
 
-    // Remove existing tier classes
+    // Remove existing tier & highlight classes
     badge.classList.remove(
       'yt-subs-tier-bronze',
       'yt-subs-tier-silver',
       'yt-subs-tier-gold',
-      'yt-subs-tier-diamond'
+      'yt-subs-tier-diamond',
+      'yt-subs-highlight-small'
     );
 
-    if (currentSettings.colorTiers) {
-      const count = parseSubscriberCount(subs);
-      const tier = getSubscriberTier(count);
-      if (tier) {
-        badge.classList.add(`yt-subs-tier-${tier}`);
-      }
+    const count = parseSubscriberCount(subs);
+    const tier = getSubscriberTier(count);
+
+    if (currentSettings.colorTiers && tier) {
+      badge.classList.add(`yt-subs-tier-${tier}`);
+    }
+
+    if (currentSettings.highlightSmallCreators && count !== null && count < 10000) {
+      badge.classList.add('yt-subs-highlight-small');
     }
   }
 
@@ -212,13 +242,20 @@
     }
   }
 
-  function extractSubscriberText(html, channelUrl) {
-    if (!html) return null;
+  function extractMetadata(html, channelUrl) {
+    if (!html) return { subs: null, isError: true };
 
-    // Modern channel pages store the channel's own count as a plain string in
-    // channelAboutFullMetadataRenderer, followed by its canonical URL.  The
-    // same response also has object-shaped counts for channels linked in the
-    // About text, so associate this value with the URL we actually requested.
+    let subs = null;
+    let videoCount = null;
+    let joinedDate = null;
+    let viewCount = null;
+    let country = null;
+    let avatar = null;
+    let title = null;
+    let description = null;
+    let isVerified = false;
+
+    // 1. Extract subscriber text
     try {
       const requestedPath = new URL(channelUrl).pathname.toLowerCase();
       const countPattern = /"subscriberCountText":"([^"]+)"/g;
@@ -230,59 +267,162 @@
           following.includes(`"canonicalchannelurl":"https://www.youtube.com${requestedPath}`);
         const normalized = countMatch[1].replace(/\s*subscribers?/i, '').trim();
         if (isRequestedChannel && parseSubscriberCount(normalized) !== null) {
-          return normalized;
+          subs = normalized;
+          break;
         }
       }
     } catch {
-      // Continue with the older response shapes below.
+      // Continue with fallbacks
     }
 
-    // A channel /about response contains data for its video shelves as well as
-    // the channel header.  Using String.match() here used the first count in
-    // the payload, which can be a completely unrelated channel on that page.
-    // Gather every subscriberCountText and favour the one inside the header.
-    const candidates = [];
-    let offset = 0;
-    while (true) {
-      const index = html.indexOf('"subscriberCountText":', offset);
-      if (index === -1) break;
+    if (!subs) {
+      const candidates = [];
+      let offset = 0;
+      while (true) {
+        const index = html.indexOf('"subscriberCountText":', offset);
+        if (index === -1) break;
 
-      // subscriberCountText is a small object; its rendered string occurs
-      // shortly after the field name in all current YouTube response shapes.
-      const field = html.slice(index, index + 1200);
-      const textMatch =
-        field.match(/"simpleText":"([^"]+)"/) ||
-        field.match(/"text":"([^"]+)"/) ||
-        field.match(/"label":"([^"]+subscribers?)"/i);
-      const raw = textMatch && textMatch[1];
-      const normalized = raw && raw.replace(/\s*subscribers?/i, '').trim();
+        const field = html.slice(index, index + 1200);
+        const textMatch =
+          field.match(/"simpleText":"([^"]+)"/) ||
+          field.match(/"text":"([^"]+)"/) ||
+          field.match(/"label":"([^"]+subscribers?)"/i);
+        const raw = textMatch && textMatch[1];
+        const normalized = raw && raw.replace(/\s*subscribers?/i, '').trim();
 
-      if (normalized && parseSubscriberCount(normalized) !== null) {
-        const context = html.slice(Math.max(0, index - 12000), index + 1200);
-        let score = 0;
-        if (/c4TabbedHeaderRenderer|channelHeaderRenderer|pageHeaderRenderer|channelMetadataRenderer/i.test(context)) {
-          score += 100;
+        if (normalized && parseSubscriberCount(normalized) !== null) {
+          const context = html.slice(Math.max(0, index - 12000), index + 1200);
+          let score = 0;
+          if (/c4TabbedHeaderRenderer|channelHeaderRenderer|pageHeaderRenderer|channelMetadataRenderer/i.test(context)) {
+            score += 100;
+          }
+          if (/videoRenderer|compactVideoRenderer|richItemRenderer|reelItemRenderer/i.test(context)) {
+            score -= 10;
+          }
+          candidates.push({ normalized, score, index });
         }
-        if (/videoRenderer|compactVideoRenderer|richItemRenderer|reelItemRenderer/i.test(context)) {
-          score -= 10;
-        }
-        candidates.push({ normalized, score, index });
+        offset = index + 1;
       }
-      offset = index + 1;
+
+      if (candidates.length) {
+        candidates.sort((a, b) => b.score - a.score || a.index - b.index);
+        subs = candidates[0].normalized;
+      }
     }
 
-    if (candidates.length) {
-      candidates.sort((a, b) => b.score - a.score || a.index - b.index);
-      return candidates[0].normalized;
+    if (!subs) {
+      const subtitle = html.match(/"subtitle":\{"runs":\[\{"text":"([^"]+)"\}\]\}/);
+      if (subtitle && /subscribers?/i.test(subtitle[1])) {
+        subs = subtitle[1].replace(/\s*subscribers?/i, '').trim();
+      }
     }
 
-    // Compatibility fallback for older response formats that do not expose
-    // subscriberCountText on the channel header.
-    const subtitle = html.match(/"subtitle":\{"runs":\[\{"text":"([^"]+)"\}\]\}/);
-    if (subtitle && /subscribers?/i.test(subtitle[1])) {
-      return subtitle[1].replace(/\s*subscribers?/i, '').trim();
+    // 2. Extract Channel Title
+    try {
+      const titleMatch =
+        html.match(/"channelMetadataRenderer":\s*\{[^}]*"title":\s*"([^"]+)"/) ||
+        html.match(/"pageHeaderViewModel":\s*\{[^}]*"content":\s*"([^"]+)"/) ||
+        html.match(/<meta property="og:title" content="([^"]+)">/);
+      if (titleMatch) title = titleMatch[1];
+    } catch {
+      /* ignore */
     }
-    return null;
+
+    // 3. Extract Avatar Image
+    try {
+      const avatarMatch =
+        html.match(/"avatar":\s*\{\s*"thumbnails":\s*\[\s*\{\s*"url":\s*"([^"]+)"/) ||
+        html.match(/"avatarViewModel":\s*\{[^}]*"sources":\s*\[\s*\{\s*"url":\s*"([^"]+)"/) ||
+        html.match(/<meta property="og:image" content="([^"]+)">/);
+      if (avatarMatch) {
+        avatar = avatarMatch[1].replace(/&amp;/g, '&');
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 4. Extract Video Count
+    try {
+      const videoMatch =
+        html.match(/"videosCountText":\s*\{\s*"runs":\s*\[\{\s*"text":\s*"([^"]+)"\}/) ||
+        html.match(/"videosCountText":\s*\{\s*"simpleText":\s*"([^"]+)"\}/) ||
+        html.match(/"videoCountText":\s*\{\s*"runs":\s*\[\{\s*"text":\s*"([^"]+)"\}/);
+      if (videoMatch) {
+        videoCount = videoMatch[1].trim();
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 5. Extract Joined Date
+    try {
+      const joinedMatch =
+        html.match(/"joinedDateText":\s*\{[^}]*"text":\s*"([^"]+)"/) ||
+        html.match(/Joined\s+([A-Za-z]+\s+\d{1,2},\s+\d{4})/i) ||
+        html.match(/Joined\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})/i);
+      if (joinedMatch) {
+        joinedDate = joinedMatch[1].trim();
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 6. Extract Total View Count
+    try {
+      const viewMatch =
+        html.match(/"viewCountText":\s*\{\s*"simpleText":\s*"([^"]+)"/) ||
+        html.match(/"viewCountText":\s*\{\s*"runs":\s*\[\{\s*"text":\s*"([^"]+)"\}/) ||
+        html.match(/"viewsCountText":\s*\{\s*"simpleText":\s*"([^"]+)"/);
+      if (viewMatch) {
+        viewCount = viewMatch[1].trim();
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 7. Extract Country / Location
+    try {
+      const countryMatch = html.match(/"country":\s*\{\s*"simpleText":\s*"([^"]+)"/);
+      if (countryMatch) {
+        country = countryMatch[1].trim();
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 8. Extract Description / Bio Snippet
+    try {
+      const descMatch =
+        html.match(/"description":\s*\{\s*"simpleText":\s*"([^"]+)"/) ||
+        html.match(/<meta property="og:description" content="([^"]+)">/);
+      if (descMatch) {
+        description = descMatch[1].replace(/\\n/g, ' ').trim();
+        if (description.length > 130) {
+          description = description.slice(0, 127) + '...';
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 9. Check Verification Badge
+    try {
+      isVerified = html.includes('"CHECK_CIRCLE_THICK"') || html.includes('BADGE_STYLE_TYPE_VERIFIED');
+    } catch {
+      /* ignore */
+    }
+
+    return {
+      subs,
+      videoCount,
+      joinedDate,
+      viewCount,
+      country,
+      avatar,
+      title,
+      description,
+      isVerified
+    };
   }
 
   function getCached(key) {
@@ -313,19 +453,17 @@
       return { subs: null, isError: true };
     }
     const html = await res.text();
-    const subs = extractSubscriberText(html, channelUrl);
-    return { subs, isError: false };
+    const meta = extractMetadata(html, channelUrl);
+    return { ...meta, isError: false };
   }
 
-  async function getSubscriberCount(channelUrl) {
-    // Bump the cache namespace when extraction logic changes so an incorrect
-    // value from an older version is never shown for its full cache lifetime.
+  async function getChannelMetadata(channelUrl) {
     const cacheKey = `yt-subs-v3:${channelUrl}`;
     const cached = await getCached(cacheKey);
     const ttl = (cached && cached.isError) ? ERROR_RETRY_TTL_MS : CACHE_TTL_MS;
 
     if (cached && Date.now() - cached.ts < ttl) {
-      return cached.subs;
+      return cached;
     }
     if (inFlight.has(channelUrl)) return inFlight.get(channelUrl);
 
@@ -337,18 +475,226 @@
         } catch {
           result = { subs: null, isError: true };
         }
-        setCached(cacheKey, {
+        const cachePayload = {
           subs: result.subs,
+          videoCount: result.videoCount || null,
+          joinedDate: result.joinedDate || null,
+          viewCount: result.viewCount || null,
+          country: result.country || null,
+          avatar: result.avatar || null,
+          title: result.title || null,
+          description: result.description || null,
+          isVerified: !!result.isVerified,
           isError: result.isError,
           ts: Date.now()
-        });
-        resolve(result.subs);
+        };
+        setCached(cacheKey, cachePayload);
+        resolve(cachePayload);
       });
     });
     inFlight.set(channelUrl, promise);
     promise.finally(() => inFlight.delete(channelUrl));
     return promise;
   }
+
+  // ---------------------------------------------------------------------
+  // Rich Interactive Hover Card (Direct Access to Videos, Shorts, Playlists, etc.)
+  // ---------------------------------------------------------------------
+
+  let tooltipEl = null;
+  let activeTooltipBadge = null;
+  let tooltipHideTimeout = null;
+
+  function ensureTooltip() {
+    if (tooltipEl && tooltipEl.isConnected) return tooltipEl;
+    tooltipEl = document.createElement('div');
+    tooltipEl.id = 'yt-subs-tooltip';
+    tooltipEl.className = 'yt-subs-tooltip yt-subs-tooltip-hidden';
+
+    // Keep card alive when user moves mouse into it
+    tooltipEl.addEventListener('mouseenter', () => {
+      if (tooltipHideTimeout) {
+        clearTimeout(tooltipHideTimeout);
+        tooltipHideTimeout = null;
+      }
+    });
+
+    tooltipEl.addEventListener('mouseleave', () => {
+      scheduleHideTooltip();
+    });
+
+    // Delegate copy button clicks
+    tooltipEl.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('.yt-subs-copy-btn');
+      if (copyBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const urlToCopy = copyBtn.dataset.url;
+        if (urlToCopy) {
+          navigator.clipboard.writeText(urlToCopy).then(() => {
+            const originalText = copyBtn.innerHTML;
+            copyBtn.innerHTML = '✅ Copied!';
+            copyBtn.classList.add('copied');
+            setTimeout(() => {
+              copyBtn.innerHTML = originalText;
+              copyBtn.classList.remove('copied');
+            }, 1800);
+          });
+        }
+      }
+    });
+
+    document.body.appendChild(tooltipEl);
+    return tooltipEl;
+  }
+
+  function scheduleHideTooltip(delay = 280) {
+    if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
+    tooltipHideTimeout = setTimeout(() => {
+      hideTooltip();
+    }, delay);
+  }
+
+  function showTooltip(badge) {
+    if (!currentSettings.showTooltips || !badge || !badge.dataset.subs) return;
+    if (tooltipHideTimeout) {
+      clearTimeout(tooltipHideTimeout);
+      tooltipHideTimeout = null;
+    }
+
+    const tt = ensureTooltip();
+    activeTooltipBadge = badge;
+
+    const subs = badge.dataset.subs;
+    const count = parseSubscriberCount(subs);
+    const tier = getSubscriberTier(count);
+    const channelUrl = badge.dataset.channelUrl || '#';
+    const channelTitle = badge.dataset.title || 'YouTube Creator';
+    const avatar = badge.dataset.avatar || '';
+    const videoCount = badge.dataset.videoCount || null;
+    const joinedDate = badge.dataset.joinedDate || null;
+    const viewCount = badge.dataset.viewCount || null;
+    const country = badge.dataset.country || null;
+    const description = badge.dataset.description || null;
+    const isVerified = badge.dataset.isVerified === '1';
+
+    let tierBadgeHtml = '';
+    if (tier) {
+      tierBadgeHtml = `<div class="yt-subs-tooltip-tier yt-subs-tooltip-tier-${tier}">${getTierLabel(tier)}</div>`;
+    }
+
+    let avatarHtml = '';
+    if (avatar) {
+      avatarHtml = `<img class="yt-subs-tooltip-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(channelTitle)}" onerror="this.style.display='none'">`;
+    } else {
+      avatarHtml = `<div class="yt-subs-tooltip-avatar yt-subs-tooltip-avatar-placeholder">👤</div>`;
+    }
+
+    let statsGridHtml = `
+      <div class="yt-subs-tooltip-stat">
+        <span class="yt-subs-tooltip-stat-val">👥 ${subs}</span>
+        <span class="yt-subs-tooltip-stat-label">Subscribers</span>
+      </div>
+    `;
+
+    if (videoCount) {
+      statsGridHtml += `
+        <div class="yt-subs-tooltip-stat">
+          <span class="yt-subs-tooltip-stat-val">🎬 ${escapeHtml(videoCount)}</span>
+          <span class="yt-subs-tooltip-stat-label">Videos</span>
+        </div>
+      `;
+    }
+
+    if (viewCount) {
+      statsGridHtml += `
+        <div class="yt-subs-tooltip-stat">
+          <span class="yt-subs-tooltip-stat-val">👁️ ${escapeHtml(viewCount.replace(/views?/i, '').trim())}</span>
+          <span class="yt-subs-tooltip-stat-label">Views</span>
+        </div>
+      `;
+    }
+
+    if (joinedDate) {
+      statsGridHtml += `
+        <div class="yt-subs-tooltip-stat">
+          <span class="yt-subs-tooltip-stat-val">📅 ${escapeHtml(joinedDate.replace(/Joined/i, '').trim())}</span>
+          <span class="yt-subs-tooltip-stat-label">Joined</span>
+        </div>
+      `;
+    }
+
+    tt.innerHTML = `
+      <div class="yt-subs-tooltip-header">
+        ${avatarHtml}
+        <div class="yt-subs-tooltip-identity">
+          <div class="yt-subs-tooltip-name-row">
+            <a href="${escapeHtml(channelUrl)}" target="_blank" rel="noopener noreferrer" class="yt-subs-tooltip-name">
+              ${escapeHtml(channelTitle)}
+            </a>
+            ${isVerified ? '<span class="yt-subs-tooltip-verified" title="Verified Channel">✓</span>' : ''}
+          </div>
+          ${tierBadgeHtml}
+        </div>
+      </div>
+
+      ${description ? `<div class="yt-subs-tooltip-desc">${escapeHtml(description)}</div>` : ''}
+
+      <div class="yt-subs-tooltip-stats-grid">
+        ${statsGridHtml}
+      </div>
+
+      ${country ? `<div class="yt-subs-tooltip-country">📍 <span>${escapeHtml(country)}</span></div>` : ''}
+
+      <!-- Direct Access Quick Navigation -->
+      <div class="yt-subs-tooltip-nav-section">
+        <div class="yt-subs-tooltip-nav-title">Direct Quick Access</div>
+        <div class="yt-subs-tooltip-nav-links">
+          <a href="${escapeHtml(channelUrl)}/videos" target="_blank" rel="noopener noreferrer" class="yt-subs-action-pill" title="Watch Videos">
+            🎬 Videos
+          </a>
+          <a href="${escapeHtml(channelUrl)}/shorts" target="_blank" rel="noopener noreferrer" class="yt-subs-action-pill" title="View Shorts">
+            ⚡ Shorts
+          </a>
+          <a href="${escapeHtml(channelUrl)}/playlists" target="_blank" rel="noopener noreferrer" class="yt-subs-action-pill" title="View Playlists">
+            📑 Playlists
+          </a>
+          <a href="${escapeHtml(channelUrl)}/community" target="_blank" rel="noopener noreferrer" class="yt-subs-action-pill" title="Community Posts">
+            💬 Community
+          </a>
+          <button type="button" class="yt-subs-action-pill yt-subs-copy-btn" data-url="${escapeHtml(channelUrl)}" title="Copy Channel Link">
+            📋 Copy Link
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Position floating card
+    const rect = badge.getBoundingClientRect();
+    const tooltipWidth = 270;
+    let left = rect.left + (rect.width / 2) - (tooltipWidth / 2);
+    if (left < 10) left = 10;
+    if (left + tooltipWidth > window.innerWidth - 10) left = window.innerWidth - tooltipWidth - 10;
+
+    let top = rect.bottom + 8;
+    const estimatedHeight = 260;
+    if (top + estimatedHeight > window.innerHeight) {
+      top = Math.max(10, rect.top - estimatedHeight - 8);
+    }
+
+    tt.style.left = `${Math.round(left)}px`;
+    tt.style.top = `${Math.round(top)}px`;
+    tt.classList.remove('yt-subs-tooltip-hidden');
+  }
+
+  function hideTooltip() {
+    if (tooltipEl) {
+      tooltipEl.classList.add('yt-subs-tooltip-hidden');
+    }
+    activeTooltipBadge = null;
+  }
+
+  window.addEventListener('scroll', () => scheduleHideTooltip(100), { passive: true });
 
   // ---------------------------------------------------------------------
   // Channel link discovery & surface detection
@@ -413,7 +759,7 @@
     );
   }
 
-  function insertBadge(link, surface, isComment) {
+  function insertBadge(link, surface, isComment, channelUrl) {
     const anchor = getInsertionAnchor(link, isComment);
     if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('yt-subs-badge')) {
       return anchor.nextElementSibling;
@@ -425,25 +771,70 @@
       badge.classList.add('yt-subs-badge--comment');
     }
     badge.dataset.surface = surface;
+    badge.dataset.channelUrl = channelUrl;
 
     if (!isSurfaceEnabled(surface)) {
       badge.classList.add('yt-subs-badge-hidden');
     }
 
     badge.textContent = '👥 •••';
+    badge.title = 'Hover for Creator Insights & Direct Access';
+
+    // Interactive tooltip and click listeners
+    badge.addEventListener('mouseenter', () => showTooltip(badge));
+    badge.addEventListener('mouseleave', () => scheduleHideTooltip());
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (badge.dataset.channelUrl) {
+        window.open(badge.dataset.channelUrl, '_blank', 'noopener,noreferrer');
+      }
+    });
+
     anchor.insertAdjacentElement('afterend', badge);
     return badge;
   }
 
-  function resolveBadge(badge, subs) {
+  function resolveBadge(badge, meta) {
     if (!badge || !badge.isConnected) return;
-    if (!subs) {
+    if (!meta || !meta.subs) {
       badge.remove();
       return;
     }
-    badge.dataset.subs = subs;
+    badge.dataset.subs = meta.subs;
+    if (meta.videoCount) badge.dataset.videoCount = meta.videoCount;
+    if (meta.joinedDate) badge.dataset.joinedDate = meta.joinedDate;
+    if (meta.viewCount) badge.dataset.viewCount = meta.viewCount;
+    if (meta.country) badge.dataset.country = meta.country;
+    if (meta.avatar) badge.dataset.avatar = meta.avatar;
+    if (meta.title) badge.dataset.title = meta.title;
+    if (meta.description) badge.dataset.description = meta.description;
+    badge.dataset.isVerified = meta.isVerified ? '1' : '0';
+
     badge.classList.remove('yt-subs-badge--pending');
     applySettingsToBadge(badge);
+  }
+
+  // ---------------------------------------------------------------------
+  // Lazy Loading via Intersection Observer (Battery & Network Optimization)
+  // ---------------------------------------------------------------------
+
+  let badgeObserver = null;
+  if ('IntersectionObserver' in window) {
+    badgeObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const badge = entry.target;
+          badgeObserver.unobserve(badge);
+          const channelUrl = badge.dataset.channelUrl;
+          if (channelUrl) {
+            getChannelMetadata(channelUrl).then((meta) => {
+              resolveBadge(badge, meta);
+            });
+          }
+        }
+      }
+    }, { rootMargin: '350px 0px' });
   }
 
   function handleContainer(container, attempt = 0) {
@@ -467,20 +858,26 @@
     if (!channelUrl) return;
     link.dataset.subsBadgeDone = '1';
 
-    const badge = insertBadge(link, surface, isComment);
-    getSubscriberCount(channelUrl).then((subs) => {
-      resolveBadge(badge, subs);
-    });
+    const badge = insertBadge(link, surface, isComment, channelUrl);
+
+    if (badgeObserver) {
+      badgeObserver.observe(badge);
+    } else {
+      getChannelMetadata(channelUrl).then((meta) => {
+        resolveBadge(badge, meta);
+      });
+    }
   }
 
   // ---------------------------------------------------------------------
-  // Discovery & Rescan Engine
+  // Discovery & Rescan Engine (with Tab Visibility Optimization)
   // ---------------------------------------------------------------------
 
   const seenContainers = new WeakSet();
+  let rescanIntervalId = null;
 
   function scan(root) {
-    if (!currentSettings.masterEnabled) return;
+    if (!currentSettings.masterEnabled || document.hidden) return;
     const containers = deepQueryAll(root, RENDERER_SELECTOR);
     let found = 0;
     for (const container of containers) {
@@ -498,28 +895,56 @@
 
   let debounceTimer = null;
   function debouncedRescan() {
+    if (document.hidden) return;
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       rescan();
     }, DEBOUNCE_MUTATION_MS);
   }
 
+  function startRescanTimer() {
+    if (rescanIntervalId) clearInterval(rescanIntervalId);
+    rescanIntervalId = setInterval(() => {
+      if (!document.hidden) {
+        rescan();
+      }
+    }, RESCAN_INTERVAL_MS);
+  }
+
+  function stopRescanTimer() {
+    if (rescanIntervalId) {
+      clearInterval(rescanIntervalId);
+      rescanIntervalId = null;
+    }
+  }
+
   function init() {
     loadSettings();
     rescan();
+    startRescanTimer();
 
     // YouTube SPA navigation
     document.addEventListener('yt-navigate-finish', () => {
       log('yt-navigate-finish -> rescanning');
+      hideTooltip();
       rescan();
     });
 
     // Debounced MutationObserver for dynamic infinite scroll
+    const targetNode = document.querySelector('ytd-app') || document.body || document.documentElement;
     const mo = new MutationObserver(() => debouncedRescan());
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    mo.observe(targetNode, { childList: true, subtree: true });
 
-    // Periodic safety net for open shadow roots
-    setInterval(rescan, RESCAN_INTERVAL_MS);
+    // Battery / CPU Saver: Pause processing when tab is backgrounded
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopRescanTimer();
+        hideTooltip();
+      } else {
+        startRescanTimer();
+        rescan();
+      }
+    });
   }
 
   if (document.body) init();

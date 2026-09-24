@@ -96,6 +96,12 @@ body {
   color: var(--text-secondary);
 }
 
+.card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* Setting Rows */
 .setting-row {
   display: flex;

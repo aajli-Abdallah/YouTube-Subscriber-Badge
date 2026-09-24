@@ -1,21 +1,42 @@
-# YouTube Subscriber Badge v2.0.0
+# YouTube Subscriber Badge v3.0.1
 
-![Version](https://img.shields.io/badge/version-2.0.0-red.svg)
+![Version](https://img.shields.io/badge/version-3.0.1-red.svg)
 ![Manifest](https://img.shields.io/badge/manifest-v3-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20%7C%20Brave-green.svg)
 
-A lightweight, API-key-free browser extension that displays subscriber counts next to channel names across YouTube: home feed, search results, watch sidebar, and the comments section.
+A lightweight, high-performance, API-key-free browser extension that displays subscriber counts and creator insights across YouTube feeds, watch sidebar, and comments — plus instant right-click YouTube search and interactive creator profile cards.
 
 ---
 
-## ✨ Features in v2.0.0
+## 🚀 What's New in v3.0.1
+
+- 🎬 **Direct Quick Access Navigation**: The hover card now features interactive direct-access buttons:
+  - **🎬 Videos**: Jump directly to the channel's `/videos` tab.
+  - **⚡ Shorts**: View the creator's `/shorts` catalog.
+  - **📑 Playlists**: Browse curated `/playlists`.
+  - **💬 Community**: Read recent `/community` posts.
+  - **📋 One-Click Copy Link**: Instantly copy the channel's clean URL to your clipboard with animated confirmation.
+- 🖼️ **Rich Creator Profile Cards**:
+  - Displays channel avatar/logo, official title, and verified creator checkmark (`✓`).
+  - Channel bio/description preview.
+  - Expanded stats grid: Subscribers, Total Videos, Total Views, Join Date, and Country/Location.
+  - Smooth bridge UX: mouse can freely glide from the badge into the card to click links without premature closing.
+- 🔍 **Instant Right-Click YouTube Search**: Highlight any text on any webpage or YouTube, right click, and jump directly to YouTube search results (or filter directly to Channels).
+- ⭐ **Small Creator ("Hidden Gem") Highlight**: Optional toggle in settings that gives rising creators under 10K subscribers a subtle emerald glow and star badge.
+- ⚡ **Battery & Performance Optimization**: `IntersectionObserver` lazy loading and background tab hibernation (`document.hidden`).
+- 🧹 **Smart Cache Auto-Pruning**: Automatic purge of stale cache records older than 7 days.
+
+---
+
+## ✨ Full Feature Overview
 
 - 📊 **Universal Subscriber Badges**: Badges appear on home feed cards, watch sidebar recommendations, search results, and comments.
-- ⚙️ **Interactive Settings Popup**:
+- ⚙️ **Interactive Settings Dashboard**:
   - Master toggle to quickly turn badges on or off.
   - Granular display surface toggles (Home, Search, Sidebar, Comments).
+  - Right-click search preferences (channels-only submenu, open in background/foreground).
   - Multiple badge formats: `👥 12.3K`, `12.3K subs`, or compact `12.3K`.
-  - Cache management dashboard showing active stored channels and a one-click "Clear Cache" button.
+  - Cache management dashboard with live channel count and manual "Clear Cache" button.
 - 🏆 **Milestone Tier Color-Coding**:
   - 🥉 **Bronze**: &lt; 10K subscribers
   - 🥈 **Silver**: 10K – 100K subscribers
@@ -33,23 +54,17 @@ A lightweight, API-key-free browser extension that displays subscriber counts ne
 
 ## 📦 Installation
 
-### Option 1: Download from Releases (Recommended)
-1. Download `yt-subs-badge-v2.0.0.zip` from [GitHub Releases](https://github.com/aajli-Abdallah/YouTube-Subscriber-Badge/releases/latest).
-2. Extract the downloaded `.zip` file.
-3. Open your browser extension manager:
-   - Chrome: `chrome://extensions`
-   - Edge: `edge://extensions`
-   - Brave: `brave://extensions`
-4. Enable **Developer mode** in the top-right corner.
-5. Click **Load unpacked** and select the extracted folder.
-
-### Option 2: Clone the Repository
-1. Clone this repository to your computer:
+### Option 1: Load Unpacked in Developer Mode (Fastest)
+1. Download or clone this repository to your computer:
    ```bash
    git clone https://github.com/aajli-Abdallah/YouTube-Subscriber-Badge.git
    ```
-2. In your browser's extension manager (`chrome://extensions`), enable **Developer mode**.
-3. Click **Load unpacked** and select the cloned `YouTube-Subscriber-Badge` directory.
+2. Open your browser extension manager:
+   - Chrome: `chrome://extensions`
+   - Edge: `edge://extensions`
+   - Brave: `brave://extensions`
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the `YouTube-Subscriber-Badge` folder.
 
 ---
 
@@ -57,10 +72,12 @@ A lightweight, API-key-free browser extension that displays subscriber counts ne
 
 YouTube doesn't embed subscriber counts directly into suggested feed cards or comments. This extension:
 1. Performs background same-origin requests to the channel's public `/about` page (no Google API key or quota needed).
-2. Parses public metadata using multi-layer regex fallbacks.
+2. Parses public metadata using multi-layer regex fallbacks (subscriber count, video count, joined date).
 3. Caches counts per-channel in `chrome.storage.local` to minimize network overhead.
-4. Throttles concurrent requests with rate-limiting protection.
-5. Dynamically injects styled badges under channel titles and inline next to comment usernames.
+4. Uses `IntersectionObserver` to only fetch data for cards as they enter the screen.
+5. Throttles concurrent requests with rate-limiting protection.
+6. Dynamically injects styled badges under channel titles and inline next to comment usernames.
+7. Registers a background service worker for instant right-click context menu searches anywhere on the web.
 
 ---
 
@@ -68,6 +85,7 @@ YouTube doesn't embed subscriber counts directly into suggested feed cards or co
 
 ```text
 YouTube-Subscriber-Badge/
+├── background.js         # Manifest V3 service worker (context menu & auto-pruning)
 ├── icons/
 │   ├── icon16.png        # 16x16 toolbar icon
 │   ├── icon32.png        # 32x32 retina icon
@@ -77,8 +95,8 @@ YouTube-Subscriber-Badge/
 │   ├── popup.html        # Settings dashboard markup
 │   ├── popup.css         # Modern YouTube-themed styling
 │   └── popup.js          # Settings persistence & cache manager
-├── content.js            # Core scanner, scraper, cache, & DOM injector
-├── styles.css            # Badge styles, animations, & milestone tiers
+├── content.js            # Core scanner, scraper, cache, lazy loader, & DOM injector
+├── styles.css            # Badge styles, animations, milestone tiers, & tooltip styling
 ├── manifest.json         # Manifest V3 extension configuration
 └── README.md             # Documentation
 ```
@@ -88,5 +106,6 @@ YouTube-Subscriber-Badge/
 ## 🔒 Permissions
 
 - `storage`: Required for saving user preferences and caching channel counts locally.
+- `contextMenus`: Required for right-click text selection search shortcuts.
 - `https://www.youtube.com/*`: Required to inject badges and fetch public channel metadata.
 - **No external API keys, tracking, analytics, or third-party servers.**

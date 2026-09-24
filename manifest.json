@@ -1,10 +1,18 @@
 {
   "manifest_version": 3,
   "name": "YouTube Subscriber Badge",
-  "version": "2.0.2",
-  "description": "Shows a subscriber-count badge next to channel names on YouTube feeds, search results, watch sidebar, and comments.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.youtube.com/*"],
+  "version": "3.0.1",
+  "description": "Displays channel subscriber counts & creator insights on YouTube, with milestone badges, rich interactive stats cards with direct video access, and right-click YouTube search.",
+  "permissions": [
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -22,9 +30,15 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
-      "css": ["styles.css"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
       "run_at": "document_idle"
     }
   ]

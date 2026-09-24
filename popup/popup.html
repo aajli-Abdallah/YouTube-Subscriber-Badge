@@ -14,7 +14,7 @@
         <img src="../icons/icon32.png" alt="Logo" class="logo">
         <div class="title-group">
           <h1>YouTube Subs Badge</h1>
-          <span class="version-badge">v2.0.0</span>
+          <span class="version-badge">v3.0.1</span>
         </div>
       </div>
       <label class="switch master-switch" title="Master toggle">
@@ -24,6 +24,37 @@
     </header>
 
     <main class="content" id="main-content">
+      <!-- Right-Click Quick Search (New in v3.0) -->
+      <section class="card">
+        <div class="card-header-row">
+          <h2 class="card-title">Right-Click Quick Search</h2>
+          <span class="badge-tag new-tag">v3.0</span>
+        </div>
+        <div class="setting-row">
+          <div class="label-with-hint">
+            <span class="setting-label">Search YouTube on Selection</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-context-menu" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Channels-Only Option</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-search-channels" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Open in Background Tab</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-search-background">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
       <!-- Surface Toggles -->
       <section class="card">
         <h2 class="card-title">Display Locations</h2>
@@ -51,7 +82,6 @@
         <div class="setting-row">
           <div class="label-with-hint">
             <span class="setting-label">Comments Section</span>
-            <span class="badge-tag new-tag">New</span>
           </div>
           <label class="switch">
             <input type="checkbox" id="toggle-comments" checked>
@@ -60,9 +90,9 @@
         </div>
       </section>
 
-      <!-- Badge Appearance -->
+      <!-- Badge Appearance & Insights -->
       <section class="card">
-        <h2 class="card-title">Badge Appearance</h2>
+        <h2 class="card-title">Badge Appearance & Insights</h2>
         <div class="format-options">
           <label class="radio-chip">
             <input type="radio" name="badge-format" value="emoji" checked>
@@ -95,13 +125,34 @@
           <span class="tier-pill tier-gold">100K–1M</span>
           <span class="tier-pill tier-diamond">1M+</span>
         </div>
+
+        <div class="setting-row">
+          <div class="label-with-hint">
+            <span class="setting-label">Hover Stats Tooltip</span>
+            <span class="badge-tag new-tag">New</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-tooltips" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="label-with-hint">
+            <span class="setting-label">Highlight Small Creators (&lt;10K)</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-small-creators">
+            <span class="slider"></span>
+          </label>
+        </div>
       </section>
 
       <!-- Cache & Storage -->
       <section class="card cache-card">
         <div class="cache-info">
           <div>
-            <div class="card-title">Local Cache</div>
+            <div class="card-title">Local Cache (Auto-Pruned)</div>
             <div class="cache-count" id="cache-status">Loading stats...</div>
           </div>
           <button id="btn-clear-cache" class="btn btn-secondary" title="Clear cached subscriber counts">
