@@ -1,111 +1,155 @@
-# YouTube Subscriber Badge v3.0.1
+# YouTube Subscriber Badge
 
-![Version](https://img.shields.io/badge/version-3.0.1-red.svg)
-![Manifest](https://img.shields.io/badge/manifest-v3-blue.svg)
-![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20%7C%20Brave-green.svg)
+<p align="center">
+  <strong>Instant YouTube subscriber counts, video online age badges, and interactive creator cards without an API key.</strong>
+</p>
 
-A lightweight, high-performance, API-key-free browser extension that displays subscriber counts and creator insights across YouTube feeds, watch sidebar, and comments — plus instant right-click YouTube search and interactive creator profile cards.
-
----
-
-## 🚀 What's New in v3.0.1
-
-- 🎬 **Direct Quick Access Navigation**: The hover card now features interactive direct-access buttons:
-  - **🎬 Videos**: Jump directly to the channel's `/videos` tab.
-  - **⚡ Shorts**: View the creator's `/shorts` catalog.
-  - **📑 Playlists**: Browse curated `/playlists`.
-  - **💬 Community**: Read recent `/community` posts.
-  - **📋 One-Click Copy Link**: Instantly copy the channel's clean URL to your clipboard with animated confirmation.
-- 🖼️ **Rich Creator Profile Cards**:
-  - Displays channel avatar/logo, official title, and verified creator checkmark (`✓`).
-  - Channel bio/description preview.
-  - Expanded stats grid: Subscribers, Total Videos, Total Views, Join Date, and Country/Location.
-  - Smooth bridge UX: mouse can freely glide from the badge into the card to click links without premature closing.
-- 🔍 **Instant Right-Click YouTube Search**: Highlight any text on any webpage or YouTube, right click, and jump directly to YouTube search results (or filter directly to Channels).
-- ⭐ **Small Creator ("Hidden Gem") Highlight**: Optional toggle in settings that gives rising creators under 10K subscribers a subtle emerald glow and star badge.
-- ⚡ **Battery & Performance Optimization**: `IntersectionObserver` lazy loading and background tab hibernation (`document.hidden`).
-- 🧹 **Smart Cache Auto-Pruning**: Automatic purge of stale cache records older than 7 days.
+<p align="center">
+  <a href="https://github.com/aajli-Abdallah/YouTube-Subscriber-Badge/releases/tag/v3.0.2">
+    <img src="https://img.shields.io/badge/Release-v3.0.2-red.svg" alt="Release">
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Chrome%20%7C%20Edge%20%7C%20Brave-green.svg" alt="Platform">
+  <img src="https://img.shields.io/badge/UI-Manifest%20V3%20%7C%20Vanilla%20JS-blue.svg" alt="Technology">
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Client--Side%20%7C%20Zero%20Telemetry-success.svg" alt="Privacy">
+  <img src="https://img.shields.io/badge/License-Copyright%20%C2%A9%202026%20AAJLI%20Abdallah-lightgrey.svg" alt="License">
+</p>
 
 ---
 
-## ✨ Full Feature Overview
+## 📖 Table of Contents
 
-- 📊 **Universal Subscriber Badges**: Badges appear on home feed cards, watch sidebar recommendations, search results, and comments.
-- ⚙️ **Interactive Settings Dashboard**:
-  - Master toggle to quickly turn badges on or off.
-  - Granular display surface toggles (Home, Search, Sidebar, Comments).
-  - Right-click search preferences (channels-only submenu, open in background/foreground).
-  - Multiple badge formats: `👥 12.3K`, `12.3K subs`, or compact `12.3K`.
-  - Cache management dashboard with live channel count and manual "Clear Cache" button.
-- 🏆 **Milestone Tier Color-Coding**:
-  - 🥉 **Bronze**: &lt; 10K subscribers
-  - 🥈 **Silver**: 10K – 100K subscribers
-  - 🥇 **Gold**: 100K – 1M subscribers
-  - 💎 **Diamond**: 1M+ subscribers
-- 💬 **Comments Section Integration**: Automatically shows subscriber counts for comment authors.
-- 🚀 **High Performance & Resilience**:
-  - Deep-scans modern YouTube Web Components & open Shadow DOM.
-  - Multi-pattern regex extraction with fallback support for modern and legacy YouTube channel URLs (`/@handle`, `/channel/`, `/c/`, `/user/`).
-  - Network-safe rate limiting with exponential backoff on HTTP 429.
-  - Local caching with 6-hour TTL (`chrome.storage.local`).
-- 🎨 **Official Extension Branding**: Custom-designed icons (16px, 32px, 48px, 128px) with native light & dark theme integration.
+- [💡 Highlights & Principles](#-highlights--principles)
+- [🎯 Key Features](#-key-features)
+- [🎨 Design & User Experience](#-design--user-experience)
+- [🔒 Privacy & Offline First](#-privacy--offline-first)
+- [🏗️ Technical Architecture](#-technical-architecture)
+- [📦 Installation & Setup](#-installation--setup)
+- [📚 Documentation & Blueprint](#-documentation--blueprint)
+- [📦 Changelog & Releases](#-changelog--releases)
+- [🗺️ Roadmap](#-roadmap)
+- [👤 Author](#-author)
 
 ---
 
-## 📦 Installation
+## 💡 Highlights & Principles
 
-### Option 1: Load Unpacked in Developer Mode (Fastest)
-1. Download or clone this repository to your computer:
+- **Zero API Keys & Quota-Free**: Discovers public creator subscriber counts and video online age without requiring Google Cloud credentials or billing accounts.
+- **100% Client-Side & Private**: All data is parsed in-browser directly from same-origin YouTube endpoints and stored in local extension storage with zero telemetry or third-party servers.
+- **Side-by-Side Unified Badges**: Subscriber counts and video online age appear in a unified, neatly aligned badge group right below channel headers and beside video titles.
+- **Battery & Hardware Efficient**: Employs `IntersectionObserver` lazy loading and pauses execution when the active browser tab is hidden.
+
+---
+
+## 🎯 Key Features
+
+### ⏱️ Video Online Age Badge ("Time Online" — New in v3.0.2)
+- **Instant Video Age at a Glance**: Placed directly beside the subscriber count badge to show how long the video has been online (`3h`, `4d`, `1m`/`1mo`, `3y`, `🔴 LIVE`).
+- **Dynamic Recency Color Coding**:
+  - ⚡ **Fresh (<24 Hours)**: Emerald neon glow (`#34d399`) with `⚡ 3h` or `🔥 45m` icons.
+  - 🕒 **Recent (1–6 Days)**: Electric Sky Cyan (`#38bdf8`) with `🕒 4d`.
+  - 📅 **Weekly (1–4 Weeks)**: Modern Violet (`#a78bfa`) with `📅 2w`.
+  - ⏳ **Monthly (1–11 Months)**: Warm Amber (`#fbbf24`) with `⏳ 1mo` / `⏳ 1m`.
+  - 🏛️ **Classic (1+ Years)**: Vintage Rose Gold (`#fb7185`) with `🏛️ 3y`.
+  - 🔴 **LIVE / Premieres**: Pulsing Crimson indicator with breathing animation.
+- **Interactive Click Toggle**: Click any age badge to toggle between compact (`3h`) and full detailed description (`3 hours ago`).
+- **Hover Insights Tooltip**: Shows precise publication timestamp on hover and integrates video age into the creator hover card.
+
+### 🖼️ Interactive Creator Profile Cards
+- **Rich Floating Glassmorphic Card**: Hovering over any subscriber badge displays the creator's avatar, official title, and verified channel checkmark (`✓`).
+- **4-Metric Insights Grid**: Subscribers, total video count, total views, join date, and public country/location.
+- **Bio & Description Snippet**: Instant preview of the channel's description without navigating away.
+- **Direct Access Navigation**: One-click pills to jump straight to `/videos`, `/shorts`, `/playlists`, and `/community`.
+- **One-Click Link Copy**: Copy channel URL with animated `✅ Copied!` feedback.
+- **Hover-Bridge UX**: Allows mouse to glide seamlessly from badge into card.
+
+### 🔍 Right-Click YouTube Search
+- **Instant Search on Selection**: Highlight text on any page, right-click, and select **Search YouTube for "..."**.
+- **Filter Directly to Channels**: Dedicated submenu to filter search results exclusively to YouTube channels.
+- **Foreground / Background Tabs**: Configurable via the settings popup.
+
+### 🏆 Milestone Tier Color-Coding & Highlights
+- 🥉 **Bronze**: &lt; 10K subscribers
+- 🥈 **Silver**: 10K – 100K subscribers
+- 🥇 **Gold**: 100K – 1M subscribers
+- 💎 **Diamond**: 1M+ subscribers
+- ⭐ **Small Creator Highlight**: Emerald glow for promising rising creators under 10K.
+
+---
+
+## 🎨 Design & User Experience
+
+- **Native YouTube Aesthetics**: Badges and hover cards adapt naturally to YouTube's ambient light and dark themes using CSS variables and backdrop blur (`backdrop-filter: blur(16px)`).
+- **Non-Intrusive Layout**: Badges are wrapped inside an ergonomic flex group (`.yt-badge-group`) to prevent visual jitter and keep video cards clean.
+- **Interactive Popup Dashboard**: Clean toggle switches for all display locations (Feed, Search, Sidebar, Comments), format radio selectors, milestone color toggles, and cache clearing.
+
+---
+
+## 🔒 Privacy & Offline First
+
+- **0 External Network Requests**: The extension interacts exclusively with `https://www.youtube.com/*`.
+- **Zero Telemetry or Analytics**: No user tracking, no analytics pings, no advertising trackers, and no external CDNs.
+- **100% Local Persistence**: Cached channel records and preferences reside strictly within `chrome.storage.local`.
+- **Auto Cache Pruning**: Background worker automatically prunes stale cached entries older than 7 days and enforces a 1,500-channel limit.
+
+---
+
+## 🏗️ Technical Architecture
+
+- **Manifest**: Chrome Manifest V3
+- **Languages**: Modern Vanilla JavaScript (ES2022+), CSS3
+- **Core Modules**:
+  - `background.js`: Service worker handling context menu actions and storage maintenance.
+  - `content.js`: Shadow-DOM-piercing observer, regex scraper, lazy loader, and badge renderer.
+  - `styles.css`: Hardware-accelerated transitions, tier animations, and glassmorphic card styling.
+  - `popup/`: Settings dashboard controller and storage synchronization.
+- **Dependencies**: 0 external runtime dependencies.
+
+---
+
+## 📦 Installation & Setup
+
+1. Clone or download the repository:
    ```bash
    git clone https://github.com/aajli-Abdallah/YouTube-Subscriber-Badge.git
    ```
-2. Open your browser extension manager:
-   - Chrome: `chrome://extensions`
-   - Edge: `edge://extensions`
-   - Brave: `brave://extensions`
-3. Enable **Developer mode** in the top-right corner.
-4. Click **Load unpacked** and select the `YouTube-Subscriber-Badge` folder.
+2. Open your Chromium browser extension manager (`chrome://extensions`, `edge://extensions`, or `brave://extensions`).
+3. Enable **Developer mode** in the top right corner.
+4. Click **Load unpacked** and select the `YouTube-Subscriber-Badge` directory.
 
 ---
 
-## 🛠️ How It Works
+## 📚 Documentation & Blueprint
 
-YouTube doesn't embed subscriber counts directly into suggested feed cards or comments. This extension:
-1. Performs background same-origin requests to the channel's public `/about` page (no Google API key or quota needed).
-2. Parses public metadata using multi-layer regex fallbacks (subscriber count, video count, joined date).
-3. Caches counts per-channel in `chrome.storage.local` to minimize network overhead.
-4. Uses `IntersectionObserver` to only fetch data for cards as they enter the screen.
-5. Throttles concurrent requests with rate-limiting protection.
-6. Dynamically injects styled badges under channel titles and inline next to comment usernames.
-7. Registers a background service worker for instant right-click context menu searches anywhere on the web.
+- [`CHANGELOG.md`](./CHANGELOG.md): Comprehensive version-by-version release history.
+- [`docs/ROADMAP.md`](./docs/ROADMAP.md): Future architectural milestones and feature backlog.
+- [`manifest.json`](./manifest.json): Extension permissions and entrypoint specifications.
 
 ---
 
-## 📂 Project Structure
+## 📦 Changelog & Releases
 
-```text
-YouTube-Subscriber-Badge/
-├── background.js         # Manifest V3 service worker (context menu & auto-pruning)
-├── icons/
-│   ├── icon16.png        # 16x16 toolbar icon
-│   ├── icon32.png        # 32x32 retina icon
-│   ├── icon48.png        # 48x48 extensions management icon
-│   └── icon128.png       # 128x128 webstore / high-res icon
-├── popup/
-│   ├── popup.html        # Settings dashboard markup
-│   ├── popup.css         # Modern YouTube-themed styling
-│   └── popup.js          # Settings persistence & cache manager
-├── content.js            # Core scanner, scraper, cache, lazy loader, & DOM injector
-├── styles.css            # Badge styles, animations, milestone tiers, & tooltip styling
-├── manifest.json         # Manifest V3 extension configuration
-└── README.md             # Documentation
-```
+- View the complete changelog in [CHANGELOG.md](./CHANGELOG.md).
+- Browse all packaged releases on [GitHub Releases](https://github.com/aajli-Abdallah/YouTube-Subscriber-Badge/releases).
 
 ---
 
-## 🔒 Permissions
+## 🗺️ Roadmap
 
-- `storage`: Required for saving user preferences and caching channel counts locally.
-- `contextMenus`: Required for right-click text selection search shortcuts.
-- `https://www.youtube.com/*`: Required to inject badges and fetch public channel metadata.
-- **No external API keys, tracking, analytics, or third-party servers.**
+- [x] **v1.0.0**: Core subscriber scraping without API keys.
+- [x] **v2.0.0**: Multi-surface injection, milestone tiers, and settings popup.
+- [x] **v3.0.0**: Right-click search, small creator highlight, background cache pruner.
+- [x] **v3.0.1**: Interactive Creator Profile Cards with avatar, bio, and direct quick access pills.
+- [x] **v3.0.2**: Video Online Age Badge ("Time Online") beside subscriber badge with dynamic recency color tiers (`⚡ 3h`, `🕒 4d`, `⏳ 1mo`, `🏛️ 3y`, `🔴 LIVE`), click-to-toggle format, and popup controls.
+- [ ] **Custom Recency Intervals**: User-configurable thresholds for age color tiers.
+- [ ] **Firefox / Safari Port**: Cross-browser packaging for Mozilla AMO and Safari.
+
+---
+
+## 👤 Author
+
+**AAJLI Abdallah**  
+- 📧 Email: [ingenieur.aajli@gmail.com](mailto:ingenieur.aajli@gmail.com)  
+- 🐙 GitHub: [@aajli-Abdallah](https://github.com/aajli-Abdallah)  
+- 🌐 Website: [aajli.com](https://aajli.com)  
+
+© 2026 AAJLI Abdallah. All rights reserved.

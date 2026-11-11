@@ -1,4 +1,4 @@
-// YouTube Subscriber Badge v3.0.1 - Popup Controller
+// YouTube Subscriber Badge v3.0.2 - Popup Controller
 
 const DEFAULT_SETTINGS = {
   masterEnabled: true,
@@ -12,7 +12,10 @@ const DEFAULT_SETTINGS = {
   searchChannelsOnly: true,
   openSearchInBackground: false,
   highlightSmallCreators: false,
-  showTooltips: true
+  showTooltips: true,
+  showVideoAge: true,
+  videoAgeFormat: 'creative', // 'creative' | 'compact' | 'descriptive'
+  colorAgeTiers: true
 };
 
 const elements = {
@@ -29,6 +32,10 @@ const elements = {
   tierLegend: document.getElementById('tier-legend'),
   tooltips: document.getElementById('toggle-tooltips'),
   smallCreators: document.getElementById('toggle-small-creators'),
+  videoAge: document.getElementById('toggle-video-age'),
+  ageColors: document.getElementById('toggle-age-colors'),
+  ageTierLegend: document.getElementById('age-tier-legend'),
+  ageFormatRadios: document.querySelectorAll('input[name="age-badge-format"]'),
   cacheStatus: document.getElementById('cache-status'),
   btnClearCache: document.getElementById('btn-clear-cache'),
   actionFeedback: document.getElementById('action-feedback'),
@@ -60,9 +67,15 @@ function updateUI(settings) {
   elements.tiers.checked = settings.colorTiers;
   elements.tooltips.checked = settings.showTooltips;
   elements.smallCreators.checked = settings.highlightSmallCreators;
+  elements.videoAge.checked = settings.showVideoAge;
+  elements.ageColors.checked = settings.colorAgeTiers;
 
   elements.formatRadios.forEach((radio) => {
     radio.checked = radio.value === settings.badgeFormat;
+  });
+
+  elements.ageFormatRadios.forEach((radio) => {
+    radio.checked = radio.value === (settings.videoAgeFormat || 'creative');
   });
 
   if (settings.masterEnabled) {
@@ -72,12 +85,18 @@ function updateUI(settings) {
   }
 
   elements.tierLegend.style.opacity = settings.colorTiers ? '1' : '0.35';
+  elements.ageTierLegend.style.opacity = settings.colorAgeTiers ? '1' : '0.35';
 }
 
 function gatherSettingsFromUI() {
   let selectedFormat = 'emoji';
   elements.formatRadios.forEach((radio) => {
     if (radio.checked) selectedFormat = radio.value;
+  });
+
+  let selectedAgeFormat = 'creative';
+  elements.ageFormatRadios.forEach((radio) => {
+    if (radio.checked) selectedAgeFormat = radio.value;
   });
 
   return {
@@ -92,7 +111,10 @@ function gatherSettingsFromUI() {
     badgeFormat: selectedFormat,
     colorTiers: elements.tiers.checked,
     showTooltips: elements.tooltips.checked,
-    highlightSmallCreators: elements.smallCreators.checked
+    highlightSmallCreators: elements.smallCreators.checked,
+    showVideoAge: elements.videoAge.checked,
+    videoAgeFormat: selectedAgeFormat,
+    colorAgeTiers: elements.ageColors.checked
   };
 }
 
@@ -156,8 +178,14 @@ async function init() {
   elements.tiers.addEventListener('change', onSettingChanged);
   elements.tooltips.addEventListener('change', onSettingChanged);
   elements.smallCreators.addEventListener('change', onSettingChanged);
+  elements.videoAge.addEventListener('change', onSettingChanged);
+  elements.ageColors.addEventListener('change', onSettingChanged);
 
   elements.formatRadios.forEach((radio) => {
+    radio.addEventListener('change', onSettingChanged);
+  });
+
+  elements.ageFormatRadios.forEach((radio) => {
     radio.addEventListener('change', onSettingChanged);
   });
 

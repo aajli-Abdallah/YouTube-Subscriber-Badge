@@ -1,9 +1,30 @@
-/* YouTube Subscriber Badge - Stylesheet v3.0.1 */
+/* YouTube Subscriber Badge - Stylesheet v3.0.2 */
 
-.yt-subs-badge {
-  display: block;
-  width: fit-content;
+/* Badge Group: places Subscriber Badge and Video Online Age Badge side-by-side */
+.yt-badge-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
   margin-top: 3px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.yt-badge-group--comment {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-top: 0;
+  margin-left: 6px;
+}
+
+.yt-subs-badge,
+.yt-video-age-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  margin-top: 0;
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 500;
@@ -15,19 +36,28 @@
   white-space: nowrap;
   user-select: none;
   cursor: pointer;
-  transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.yt-subs-badge:hover {
-  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.16));
+.yt-subs-badge:hover,
+.yt-video-age-badge:hover {
+  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.18));
   transform: translateY(-1px);
 }
 
+/* Standalone fallback if outside group */
+.yt-subs-badge:not(.yt-badge-group *) {
+  display: block;
+  margin-top: 3px;
+}
+
 /* Comment-specific badge: compact & inline */
-.yt-subs-badge--comment {
-  display: inline-block;
+.yt-subs-badge--comment,
+.yt-badge-group--comment .yt-subs-badge,
+.yt-badge-group--comment .yt-video-age-badge {
+  display: inline-flex;
   vertical-align: middle;
-  margin: 0 0 0 6px;
+  margin: 0;
   padding: 0 5px;
   font-size: 10px;
   line-height: 1.5;
@@ -99,7 +129,66 @@
 }
 
 /* -------------------------------------------------------------------------
-   Interactive Creator Hover Card v3.0.1
+   Video Online Age Recency Tiers & Creative Styling v3.0.2
+   ------------------------------------------------------------------------- */
+
+/* Fresh (<24 Hours): Vibrant Emerald Glow */
+.yt-video-age-badge.yt-age-tier-fresh {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.22);
+}
+
+/* Recent (1–6 Days): Sky Cyan */
+.yt-video-age-badge.yt-age-tier-recent {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+/* Weekly (1–4 Weeks): Electric Violet */
+.yt-video-age-badge.yt-age-tier-weekly {
+  color: #a78bfa;
+  background: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+/* Monthly (1–11 Months): Warm Amber */
+.yt-video-age-badge.yt-age-tier-monthly {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+/* Classic (1+ Years): Vintage Rose Gold */
+.yt-video-age-badge.yt-age-tier-classic {
+  color: #fb7185;
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+/* Live / Premiering: Pulsing Crimson */
+.yt-video-age-badge.yt-age-tier-live {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.42);
+  animation: yt-age-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes yt-age-live-pulse {
+  0%, 100% {
+    box-shadow: 0 0 4px rgba(239, 68, 68, 0.3);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+    opacity: 0.88;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Interactive Creator Hover Card v3.0.2
    (Appended to document.body, Immune to overflow clipping, Interactive)
    ------------------------------------------------------------------------- */
 .yt-subs-tooltip {

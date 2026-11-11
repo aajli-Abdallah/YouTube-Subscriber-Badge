@@ -1,7 +1,7 @@
-// YouTube Subscriber Badge v3.0.1
+// YouTube Subscriber Badge v3.0.2
 // Displays channel subscriber counts, milestone badges, creator insights,
-// and rich interactive hover cards with direct access to videos, shorts,
-// playlists, and community posts on YouTube without requiring an API key.
+// video online age badges, and rich interactive hover cards with direct access
+// to videos, shorts, playlists, and community posts on YouTube without requiring an API key.
 
 (() => {
   const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours for valid counts
@@ -27,7 +27,10 @@
     searchChannelsOnly: true,
     openSearchInBackground: false,
     highlightSmallCreators: false,
-    showTooltips: true
+    showTooltips: true,
+    showVideoAge: true,
+    videoAgeFormat: 'creative', // 'creative' | 'compact' | 'descriptive'
+    colorAgeTiers: true
   };
 
   let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
@@ -185,6 +188,390 @@
   function applySettingsToAllBadges() {
     const badges = document.querySelectorAll('.yt-subs-badge');
     badges.forEach(applySettingsToBadge);
+
+    const ageBadges = document.querySelectorAll('.yt-video-age-badge');
+    ageBadges.forEach(applySettingsToAgeBadge);
+  }
+
+  // ---------------------------------------------------------------------
+  // Video Online Age Engine (v3.0.2)
+  // ---------------------------------------------------------------------
+
+  function parseVideoAge(str) {
+    if (!str || typeof str !== 'string') return null;
+    const s = str.trim();
+    if (!s) return null;
+
+    // 1. Live stream detection
+    if (/^(?:🔴\s*)?(?:LIVE|EN DIRECT|EN VIVO|DIRECTO|STREAMING NOW)\b/i.test(s)) {
+      return { value: 0, unit: 'live', display: '🔴 LIVE', full: 'Streaming live now', type: 'live' };
+    }
+
+    // 2. Upcoming Premiere
+    let m = s.match(/(?:Premieres in|Premiere dans|Estreno en)\s+(\d+)\s*(hour|hr|h|day|d|minute|min|m)s?/i);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      const raw = m[2].toLowerCase();
+      const u = raw.startsWith('h') ? 'h' : (raw.startsWith('d') ? 'd' : 'm');
+      return { value: val, unit: u, display: `in ${val}${u}`, full: m[0].trim(), type: 'fresh' };
+    }
+
+    // 3. Just now / seconds ago
+    if (/just now|moments ago|à l'instant|hace un momento/i.test(s)) {
+      return { value: 0, unit: 'm', display: 'now', full: 'Just now', type: 'fresh' };
+    }
+
+    // 4. English & Compact (e.g. "3 hours ago", "4 days ago", "1 month ago", "3 years ago", "Streamed 2 days ago", "3h ago", "4d ago", etc.)
+    m = s.match(/(?:Streamed(?:\s+live)?|Premiered)?\s*(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|wk|w|month|mo|year|yr|y)s?\s*ago/i);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      const raw = m[2].toLowerCase();
+      let unit = 'm';
+      let type = 'fresh';
+
+      if (raw.startsWith('sec') || raw === 's') {
+        unit = 's';
+        type = 'fresh';
+      } else if (raw.startsWith('min') || raw === 'm') {
+        unit = 'm';
+        type = 'fresh';
+      } else if (raw.startsWith('h')) {
+        unit = 'h';
+        type = val <= 24 ? 'fresh' : 'recent';
+      } else if (raw.startsWith('d')) {
+        unit = 'd';
+        type = val <= 6 ? 'recent' : 'weekly';
+      } else if (raw.startsWith('w')) {
+        unit = 'w';
+        type = 'weekly';
+      } else if (raw.startsWith('mo')) {
+        unit = 'mo';
+        type = 'monthly';
+      } else if (raw.startsWith('y')) {
+        unit = 'y';
+        type = 'classic';
+      }
+
+      return { value: val, unit, display: `${val}${unit}`, full: m[0].trim(), type };
+    }
+
+    // 5. French: "il y a 3 heures", "il y a 4 jours", "il y a 1 mois", "il y a 2 ans"
+    m = s.match(/il y a\s+(\d+)\s*(seconde|minute|heure|jour|semaine|mois|an|année)s?/i);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      const u = m[2].toLowerCase();
+      let unit = 'h';
+      let type = 'recent';
+      if (u.startsWith('sec')) { unit = 's'; type = 'fresh'; }
+      else if (u.startsWith('min')) { unit = 'm'; type = 'fresh'; }
+      else if (u.startsWith('heur')) { unit = 'h'; type = val <= 24 ? 'fresh' : 'recent'; }
+      else if (u.startsWith('jour')) { unit = 'd'; type = val <= 6 ? 'recent' : 'weekly'; }
+      else if (u.startsWith('sem')) { unit = 'w'; type = 'weekly'; }
+      else if (u.startsWith('moi')) { unit = 'mo'; type = 'monthly'; }
+      else if (u.startsWith('an')) { unit = 'y'; type = 'classic'; }
+      return { value: val, unit, display: `${val}${unit}`, full: m[0].trim(), type };
+    }
+
+    // 6. Spanish: "hace 3 horas", "hace 4 días", "hace 1 mes", "hace 3 años"
+    m = s.match(/hace\s+(\d+)\s*(segundo|minuto|hora|día|dia|semana|mes|año)s?/i);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      const u = m[2].toLowerCase();
+      let unit = 'h';
+      let type = 'recent';
+      if (u.startsWith('seg')) { unit = 's'; type = 'fresh'; }
+      else if (u.startsWith('min')) { unit = 'm'; type = 'fresh'; }
+      else if (u.startsWith('hor')) { unit = 'h'; type = val <= 24 ? 'fresh' : 'recent'; }
+      else if (u.startsWith('d')) { unit = 'd'; type = val <= 6 ? 'recent' : 'weekly'; }
+      else if (u.startsWith('sem')) { unit = 'w'; type = 'weekly'; }
+      else if (u.startsWith('mes')) { unit = 'mo'; type = 'monthly'; }
+      else if (u.startsWith('a')) { unit = 'y'; type = 'classic'; }
+      return { value: val, unit, display: `${val}${unit}`, full: m[0].trim(), type };
+    }
+
+    // 7. German: "vor 3 Stunden", "vor 4 Tagen", "vor 1 Monat", "vor 2 Jahren"
+    m = s.match(/vor\s+(\d+)\s*(sekunde|minute|stunde|tag|woche|monat|jahr)(?:n|en)?/i);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      const u = m[2].toLowerCase();
+      let unit = 'h';
+      let type = 'recent';
+      if (u.startsWith('sek')) { unit = 's'; type = 'fresh'; }
+      else if (u.startsWith('min')) { unit = 'm'; type = 'fresh'; }
+      else if (u.startsWith('stu')) { unit = 'h'; type = val <= 24 ? 'fresh' : 'recent'; }
+      else if (u.startsWith('tag')) { unit = 'd'; type = val <= 6 ? 'recent' : 'weekly'; }
+      else if (u.startsWith('woch')) { unit = 'w'; type = 'weekly'; }
+      else if (u.startsWith('mon')) { unit = 'mo'; type = 'monthly'; }
+      else if (u.startsWith('jah')) { unit = 'y'; type = 'classic'; }
+      return { value: val, unit, display: `${val}${unit}`, full: m[0].trim(), type };
+    }
+
+    // 8. CJK (Chinese / Japanese / Korean)
+    m = s.match(/(\d+)\s*(時間前|小时前|小時前|시간\s*전)/);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      return { value: val, unit: 'h', display: `${val}h`, full: m[0], type: val <= 24 ? 'fresh' : 'recent' };
+    }
+    m = s.match(/(\d+)\s*(日前|天前|일\s*전)/);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      return { value: val, unit: 'd', display: `${val}d`, full: m[0], type: val <= 6 ? 'recent' : 'weekly' };
+    }
+    m = s.match(/(\d+)\s*(週間前|周前|주\s*전)/);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      return { value: val, unit: 'w', display: `${val}w`, full: m[0], type: 'weekly' };
+    }
+    m = s.match(/(\d+)\s*(か月前|個月前|个月前|개월\s*전)/);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      return { value: val, unit: 'mo', display: `${val}mo`, full: m[0], type: 'monthly' };
+    }
+    m = s.match(/(\d+)\s*(年前|년\s*전)/);
+    if (m) {
+      const val = parseInt(m[1], 10);
+      return { value: val, unit: 'y', display: `${val}y`, full: m[0], type: 'classic' };
+    }
+
+    // 9. Absolute date fallback
+    const parsedDate = Date.parse(s);
+    if (!isNaN(parsedDate) && parsedDate < Date.now() && parsedDate > Date.parse('2005-01-01')) {
+      const diffMs = Date.now() - parsedDate;
+      const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+      const diffHours = Math.floor(diffMs / (60 * 60 * 1000));
+      const diffMonths = Math.floor(diffDays / 30.4375);
+      const diffYears = Math.floor(diffDays / 365.25);
+
+      if (diffYears >= 1) return { value: diffYears, unit: 'y', display: `${diffYears}y`, full: s, type: 'classic' };
+      if (diffMonths >= 1) return { value: diffMonths, unit: 'mo', display: `${diffMonths}mo`, full: s, type: 'monthly' };
+      if (diffDays >= 7) {
+        const weeks = Math.floor(diffDays / 7);
+        return { value: weeks, unit: 'w', display: `${weeks}w`, full: s, type: 'weekly' };
+      }
+      if (diffDays >= 1) return { value: diffDays, unit: 'd', display: `${diffDays}d`, full: s, type: diffDays <= 6 ? 'recent' : 'weekly' };
+      if (diffHours >= 1) return { value: diffHours, unit: 'h', display: `${diffHours}h`, full: s, type: 'fresh' };
+      return { value: 0, unit: 'm', display: 'now', full: s, type: 'fresh' };
+    }
+
+    return null;
+  }
+
+  function findVideoAge(container) {
+    if (!container) return null;
+
+    // 1. Live stream indicators
+    const isLive = container.querySelector(
+      '.badge-style-type-live-now, [aria-label*="LIVE"], .yt-badge-shape-wiz--thumbnail-live, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"]'
+    );
+    if (isLive) {
+      return { value: 0, unit: 'live', display: '🔴 LIVE', full: 'Streaming live now', type: 'live' };
+    }
+
+    // 2. Metadata line items & spans (standard YouTube cards & modern view models)
+    const metaSpans = deepQueryAll(container, [
+      '#metadata-line span',
+      '.inline-metadata-item',
+      '.yt-content-metadata-view-model-wiz__metadata-text',
+      'yt-content-metadata-view-model span',
+      'ytd-video-meta-block #metadata-line span',
+      'span#video-info',
+      'div#metadata span'
+    ].join(', '));
+
+    for (const span of metaSpans) {
+      const text = span.textContent;
+      if (!text) continue;
+      const parsed = parseVideoAge(text);
+      if (parsed) return parsed;
+    }
+
+    // 3. Title / thumbnail aria-label and title attributes
+    const titleElements = deepQueryAll(container, [
+      'a#video-title',
+      'a#video-title-link',
+      'h3 a',
+      'a.yt-lockup-metadata-view-model-wiz__title',
+      'a#thumbnail',
+      'ytd-thumbnail a'
+    ].join(', '));
+
+    for (const el of titleElements) {
+      const aria = el.getAttribute('aria-label');
+      if (aria) {
+        const parsed = parseVideoAge(aria);
+        if (parsed) return parsed;
+      }
+      const titleAttr = el.getAttribute('title');
+      if (titleAttr) {
+        const parsed = parseVideoAge(titleAttr);
+        if (parsed) return parsed;
+      }
+    }
+
+    // 4. Watch page header fallback
+    if (location.pathname === '/watch') {
+      const watchDateEl = document.querySelector(
+        '#info-container #info span, #info-strings yt-formatted-string, ytd-watch-metadata #description-inline-expander span'
+      );
+      if (watchDateEl && watchDateEl.textContent) {
+        const parsed = parseVideoAge(watchDateEl.textContent);
+        if (parsed) return parsed;
+      }
+      const metaDate = document.querySelector('meta[itemprop="uploadDate"], meta[itemprop="datePublished"]');
+      if (metaDate && metaDate.content) {
+        const parsed = parseVideoAge(metaDate.content);
+        if (parsed) return parsed;
+      }
+    }
+
+    return null;
+  }
+
+  function formatAgeBadgeText(unit, value, display, type) {
+    if (type === 'live') {
+      return '🔴 LIVE';
+    }
+
+    const format = currentSettings.videoAgeFormat || 'creative';
+
+    if (format === 'compact') {
+      return display;
+    }
+
+    if (format === 'descriptive') {
+      if (unit === 's') return `${value}s ago`;
+      if (unit === 'm') return `${value}m ago`;
+      if (unit === 'h') return `${value}h ago`;
+      if (unit === 'd') return `${value}d ago`;
+      if (unit === 'w') return `${value}w ago`;
+      if (unit === 'mo') return `${value}mo ago`;
+      if (unit === 'y') return `${value}y ago`;
+      return `${display} ago`;
+    }
+
+    // 'creative' mode: adds recency icons
+    let icon = '🕒';
+    if (type === 'fresh') {
+      icon = (unit === 'm' || (unit === 'h' && value <= 3)) ? '🔥' : '⚡';
+    } else if (type === 'recent') {
+      icon = '🕒';
+    } else if (type === 'weekly') {
+      icon = '📅';
+    } else if (type === 'monthly') {
+      icon = '⏳';
+    } else if (type === 'classic') {
+      icon = '🏛️';
+    }
+
+    return `${icon} ${display}`;
+  }
+
+  function updateAgeBadgeContent(badge) {
+    if (!badge) return;
+    const unit = badge.dataset.ageUnit;
+    const value = parseInt(badge.dataset.ageValue || '0', 10);
+    const display = badge.dataset.ageDisplay;
+    const type = badge.dataset.ageType;
+    const full = badge.dataset.ageFull || display;
+
+    badge.textContent = formatAgeBadgeText(unit, value, display, type);
+
+    let statusDesc = 'Online';
+    if (type === 'fresh') statusDesc = '⚡ Fresh Release';
+    else if (type === 'recent') statusDesc = '🕒 Recent Video';
+    else if (type === 'weekly') statusDesc = '📅 Published this month';
+    else if (type === 'monthly') statusDesc = '⏳ Published months ago';
+    else if (type === 'classic') statusDesc = '🏛️ Classic Evergreen Video';
+    else if (type === 'live') statusDesc = '🔴 Streaming Live';
+
+    badge.title = `${statusDesc} • Uploaded: ${full} (Click to toggle format)`;
+  }
+
+  function createVideoAgeBadge(ageInfo, surface, container) {
+    const badge = document.createElement('span');
+    badge.className = 'yt-video-age-badge';
+    badge.dataset.surface = surface;
+    badge.dataset.ageValue = ageInfo.value;
+    badge.dataset.ageUnit = ageInfo.unit;
+    badge.dataset.ageType = ageInfo.type;
+    badge.dataset.ageFull = ageInfo.full;
+    badge.dataset.ageDisplay = ageInfo.display;
+
+    updateAgeBadgeContent(badge);
+
+    // Click to toggle between compact ('3h') and full ('3 hours ago')
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const isExpanded = badge.dataset.expanded === '1';
+      if (isExpanded) {
+        badge.dataset.expanded = '0';
+        updateAgeBadgeContent(badge);
+      } else {
+        badge.dataset.expanded = '1';
+        badge.textContent = `⏱️ ${badge.dataset.ageFull}`;
+      }
+    });
+
+    return badge;
+  }
+
+  function applySettingsToAgeBadge(badge) {
+    if (!badge || !badge.isConnected) return;
+    const surface = badge.dataset.surface || 'feed';
+    const enabled = isSurfaceEnabled(surface) && currentSettings.showVideoAge;
+
+    if (!enabled) {
+      badge.classList.add('yt-subs-badge-hidden');
+      return;
+    }
+    badge.classList.remove('yt-subs-badge-hidden');
+
+    if (badge.dataset.expanded !== '1') {
+      updateAgeBadgeContent(badge);
+    }
+
+    badge.classList.remove(
+      'yt-age-tier-fresh',
+      'yt-age-tier-recent',
+      'yt-age-tier-weekly',
+      'yt-age-tier-monthly',
+      'yt-age-tier-classic',
+      'yt-age-tier-live'
+    );
+
+    const type = badge.dataset.ageType;
+    if (currentSettings.colorAgeTiers && type) {
+      badge.classList.add(`yt-age-tier-${type}`);
+    }
+  }
+
+  function tryAttachVideoAgeBadge(group, container, surface, retries = 4) {
+    if (!group || !group.isConnected || !container) return null;
+
+    let ageBadge = group.querySelector('.yt-video-age-badge');
+    if (ageBadge) {
+      applySettingsToAgeBadge(ageBadge);
+      return ageBadge;
+    }
+
+    const ageInfo = findVideoAge(container);
+    if (ageInfo) {
+      ageBadge = createVideoAgeBadge(ageInfo, surface, container);
+      group.appendChild(ageBadge);
+      applySettingsToAgeBadge(ageBadge);
+      return ageBadge;
+    }
+
+    if (retries > 0) {
+      setTimeout(() => {
+        if (group && group.isConnected && !group.querySelector('.yt-video-age-badge')) {
+          tryAttachVideoAgeBadge(group, container, surface, retries - 1);
+        }
+      }, 300);
+    }
+
+    return null;
   }
 
   // ---------------------------------------------------------------------
@@ -624,6 +1011,16 @@
       `;
     }
 
+    const ageBadge = badge.parentElement ? badge.parentElement.querySelector('.yt-video-age-badge') : null;
+    if (ageBadge && ageBadge.dataset.ageFull) {
+      statsGridHtml += `
+        <div class="yt-subs-tooltip-stat">
+          <span class="yt-subs-tooltip-stat-val">⏱️ ${escapeHtml(ageBadge.dataset.ageDisplay)}</span>
+          <span class="yt-subs-tooltip-stat-label">${escapeHtml(ageBadge.dataset.ageFull)}</span>
+        </div>
+      `;
+    }
+
     tt.innerHTML = `
       <div class="yt-subs-tooltip-header">
         ${avatarHtml}
@@ -759,46 +1156,84 @@
     );
   }
 
-  function insertBadge(link, surface, isComment, channelUrl) {
+  function insertBadge(link, surface, isComment, channelUrl, container) {
     const anchor = getInsertionAnchor(link, isComment);
-    if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('yt-subs-badge')) {
-      return anchor.nextElementSibling;
+
+    let group = null;
+    if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('yt-badge-group')) {
+      group = anchor.nextElementSibling;
+    } else if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('yt-subs-badge')) {
+      const existingBadge = anchor.nextElementSibling;
+      group = document.createElement('div');
+      group.className = 'yt-badge-group';
+      if (isComment) group.classList.add('yt-badge-group--comment');
+      group.dataset.surface = surface;
+      anchor.insertAdjacentElement('afterend', group);
+      group.appendChild(existingBadge);
     }
 
-    const badge = document.createElement('span');
-    badge.className = 'yt-subs-badge yt-subs-badge--pending';
-    if (isComment) {
-      badge.classList.add('yt-subs-badge--comment');
+    let badge = group ? group.querySelector('.yt-subs-badge') : null;
+
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'yt-badge-group';
+      if (isComment) {
+        group.classList.add('yt-badge-group--comment');
+      }
+      group.dataset.surface = surface;
+
+      badge = document.createElement('span');
+      badge.className = 'yt-subs-badge yt-subs-badge--pending';
+      if (isComment) {
+        badge.classList.add('yt-subs-badge--comment');
+      }
+      badge.dataset.surface = surface;
+      badge.dataset.channelUrl = channelUrl;
+
+      if (!isSurfaceEnabled(surface)) {
+        badge.classList.add('yt-subs-badge-hidden');
+      }
+
+      badge.textContent = '👥 •••';
+      badge.title = 'Hover for Creator Insights & Direct Access';
+
+      // Interactive tooltip and click listeners
+      badge.addEventListener('mouseenter', () => showTooltip(badge));
+      badge.addEventListener('mouseleave', () => scheduleHideTooltip());
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (badge.dataset.channelUrl) {
+          window.open(badge.dataset.channelUrl, '_blank', 'noopener,noreferrer');
+        }
+      });
+
+      group.appendChild(badge);
+      anchor.insertAdjacentElement('afterend', group);
     }
-    badge.dataset.surface = surface;
-    badge.dataset.channelUrl = channelUrl;
+
+    // Attach Video Online Age Badge right beside subscriber badge (if not a comment)
+    if (!isComment && container) {
+      tryAttachVideoAgeBadge(group, container, surface);
+    }
 
     if (!isSurfaceEnabled(surface)) {
-      badge.classList.add('yt-subs-badge-hidden');
+      group.classList.add('yt-subs-badge-hidden');
+    } else {
+      group.classList.remove('yt-subs-badge-hidden');
     }
 
-    badge.textContent = '👥 •••';
-    badge.title = 'Hover for Creator Insights & Direct Access';
-
-    // Interactive tooltip and click listeners
-    badge.addEventListener('mouseenter', () => showTooltip(badge));
-    badge.addEventListener('mouseleave', () => scheduleHideTooltip());
-    badge.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (badge.dataset.channelUrl) {
-        window.open(badge.dataset.channelUrl, '_blank', 'noopener,noreferrer');
-      }
-    });
-
-    anchor.insertAdjacentElement('afterend', badge);
     return badge;
   }
 
   function resolveBadge(badge, meta) {
     if (!badge || !badge.isConnected) return;
     if (!meta || !meta.subs) {
+      const group = badge.parentElement;
       badge.remove();
+      if (group && group.classList.contains('yt-badge-group') && !group.hasChildNodes()) {
+        group.remove();
+      }
       return;
     }
     badge.dataset.subs = meta.subs;
@@ -858,7 +1293,7 @@
     if (!channelUrl) return;
     link.dataset.subsBadgeDone = '1';
 
-    const badge = insertBadge(link, surface, isComment, channelUrl);
+    const badge = insertBadge(link, surface, isComment, channelUrl, container);
 
     if (badgeObserver) {
       badgeObserver.observe(badge);

@@ -1,4 +1,4 @@
-// YouTube Subscriber Badge v3.0.1 - Background Service Worker
+// YouTube Subscriber Badge v3.0.2 - Background Service Worker
 // Manages Context Menu searches and storage auto-maintenance.
 
 const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -16,7 +16,10 @@ const DEFAULT_SETTINGS = {
   searchChannelsOnly: true,
   openSearchInBackground: false,
   highlightSmallCreators: false,
-  showTooltips: true
+  showTooltips: true,
+  showVideoAge: true,
+  videoAgeFormat: 'creative',
+  colorAgeTiers: true
 };
 
 // ---------------------------------------------------------------------------

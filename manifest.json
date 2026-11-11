@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YouTube Subscriber Badge",
-  "version": "3.0.1",
-  "description": "Displays channel subscriber counts & creator insights on YouTube, with milestone badges, rich interactive stats cards with direct video access, and right-click YouTube search.",
+  "version": "3.0.2",
+  "description": "Shows YouTube subscriber counts, video online age, milestone badges, interactive stats, video access, and right-click search.",
   "permissions": [
     "storage",
     "contextMenus"
